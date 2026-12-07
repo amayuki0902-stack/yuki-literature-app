@@ -466,3 +466,71 @@ a { color: var(--accent-ink); }
   overflow: hidden; clip: rect(0,0,0,0);
   border: 0;
 }
+
+/* 科目 */
+.view-tabs {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-bottom: 12px;
+}
+.view-tabs .btn.active {
+  background: var(--accent-soft);
+  border-color: var(--accent);
+  color: var(--accent-ink);
+}
+.course-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.course-card {
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  padding: 14px;
+  background: #fff;
+  cursor: pointer;
+  text-align: left;
+  width: 100%;
+  min-height: var(--touch);
+}
+.course-card:hover, .course-card:focus-visible {
+  border-color: var(--accent);
+  box-shadow: var(--shadow);
+  outline: none;
+}
+.course-card .course-name {
+  font-weight: 600;
+  margin: 0 0 4px;
+}
+.course-card .course-meta {
+  color: var(--muted);
+  font-size: 0.86rem;
+}
+.course-summary {
+  background: #fff;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  padding: 14px;
+  margin-bottom: 12px;
+}
+.course-summary h3 {
+  margin: 0 0 8px;
+  font-size: 1.05rem;
+  color: var(--accent-ink);
+}
+.course-summary p {
+  margin: 0 0 8px;
+  font-size: 0.92rem;
+}
+.course-summary .evidence {
+  color: var(--muted);
+  font-size: 0.82rem;
+}
+.course-bar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+  margin-bottom: 10px;
+}

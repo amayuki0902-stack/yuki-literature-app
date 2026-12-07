@@ -9,6 +9,10 @@ import {
   makeUrlAttachment, openAttachment, removeAttachmentStorage,
   isPdf, isImage, formatBytes,
 } from './attachments.js';
+import {
+  COURSE_CATALOGUE, listCourses, summarizeCourse, courseLabel,
+  resolveCourseId, normalizeEntryCourseFields, catalogueById,
+} from './courses.js';
 
 const STATUS_LIST = ['未讀', '閱讀中', '已讀', '準備引用'];
 const TYPE_LABEL = {
@@ -25,13 +29,15 @@ const SUBTYPE_LABEL = {
 };
 
 let entries = [];
-let filters = { query: '', type: '', status: '', tag: '', theory: '' };
+let filters = { query: '', type: '', status: '', tag: '', theory: '', courseId: '' };
 let sortBy = 'updated';
 let selectMode = false;
 let selectedIds = new Set();
 let editing = null; // working copy while modal open
 let pendingImport = null;
 let viewerRevoke = null;
+let mainView = 'records'; // records | courses
+let activeCourseId = '';
 
 const $ = (id) => document.getElementById(id);
 
@@ -45,8 +51,34 @@ function toast(msg) {
 
 async function refresh() {
   entries = await getAllEntries();
+  populateCourseSelects();
   renderFacets();
   renderList();
+  renderCoursesView();
+}
+
+function populateCourseSelects() {
+  const courses = listCourses(entries);
+  const filterSel = $('filterCourse');
+  const formSel = $('f_courseSelect');
+  const curFilter = (filterSel && filterSel.value) || filters.courseId || '';
+  const curForm = (formSel && formSel.value) || '';
+  if (filterSel) {
+    filterSel.innerHTML = '<option value="">全部科目</option>' +
+      courses.map((c) => {
+        const label = (c.code ? c.code + ' · ' : '') + c.name + '（' + c.count + '）';
+        return '<option value="' + c.id + '">' + escapeHtml(label) + '</option>';
+      }).join('');
+    filterSel.value = curFilter;
+  }
+  if (formSel) {
+    formSel.innerHTML = '<option value="">（未分類）</option>' +
+      COURSE_CATALOGUE.map((c) => {
+        const label = (c.code ? c.code + ' · ' : '') + c.name;
+        return '<option value="' + c.id + '">' + escapeHtml(label) + '</option>';
+      }).join('');
+    if (curForm) formSel.value = curForm;
+  }
 }
 
 function visibleEntries() {
@@ -72,7 +104,7 @@ function renderList() {
   const empty = $('emptyState');
   if (!list.length) {
     root.innerHTML = '';
-    empty.classList.toggle('hidden', entries.length > 0 && (filters.query || filters.type || filters.status || filters.tag || filters.theory));
+    empty.classList.toggle('hidden', entries.length > 0 && (filters.query || filters.type || filters.status || filters.tag || filters.theory || filters.courseId));
     if (entries.length && list.length === 0) {
       empty.classList.remove('hidden');
       empty.innerHTML = '<p><strong>冇符合條件嘅紀錄</strong></p><p>試下清除篩選或換關鍵字。</p>';
@@ -94,7 +126,7 @@ function renderList() {
             ${selectMode ? `<label class="check-inline" onclick="event.stopPropagation()"><input type="checkbox" data-select="${e.id}" ${checked ? 'checked' : ''}/></label>` : ''}
             <h3 class="entry-title">${escapeHtml(e.title || '（無標題）')}</h3>
             <div class="entry-meta">
-              ${escapeHtml(authors || '（無作者）')}${e.year ? ` · ${escapeHtml(String(e.year))}` : ''}
+              ${escapeHtml(authors || '（無作者）')}${e.year ? ` · ${escapeHtml(String(e.year))}` : ''}${resolveCourseId(e) ? ` · ${escapeHtml(courseLabel(e))}` : ''}
             </div>
           </div>
           <div style="display:flex;flex-direction:column;gap:4px;align-items:flex-end">
@@ -103,7 +135,7 @@ function renderList() {
           </div>
         </div>
         <div style="margin-top:8px;display:flex;flex-wrap:wrap;gap:4px">${tags}</div>
-        ${(e.theories || []).length ? `<div class="entry-meta" style="margin-top:6px">Theory：${escapeHtml((e.theories || []).join('、'))}</div>` : ''}
+        ${(e.theories || []).length ? `<div class="entry-meta" style="margin-top:6px">Theory：${escapeHtml((e.theories || []).join(' · '))}</div>` : ''}
         ${(e.attachments || []).length ? `<div class="entry-meta">📎 ${e.attachments.length} 個附件</div>` : ''}
       </article>`;
   }).join('');
@@ -152,6 +184,10 @@ function fillForm(e) {
   $('f_type').value = e.type || 'reading';
   $('f_subtype').value = e.subtype || 'journalArticle';
   $('f_title').value = e.title || '';
+  if ($('f_courseSelect')) {
+    populateCourseSelects();
+    $('f_courseSelect').value = resolveCourseId(e) || '';
+  }
   $('f_year').value = e.year || '';
   $('f_status').value = e.status || '未讀';
   $('f_journal').value = e.journal || '';
@@ -274,6 +310,20 @@ function readFormIntoEditing() {
   editing.type = $('f_type').value;
   editing.subtype = editing.type === 'reading' ? $('f_subtype').value : '';
   editing.title = $('f_title').value.trim();
+  const selectedCourseId = ($('f_courseSelect') && $('f_courseSelect').value) || '';
+  if (selectedCourseId) {
+    const cat = catalogueById(selectedCourseId);
+    editing.courseId = selectedCourseId;
+    editing.courseCode = (cat && cat.code) || '';
+    editing.courseName = (cat && cat.name) || '';
+    editing.course = editing.courseCode ? (editing.courseCode + ' ' + editing.courseName).trim() : editing.courseName;
+  } else if (!$('f_courseSelect')) {
+    // keep existing
+  } else {
+    editing.courseId = '';
+    editing.courseCode = '';
+    editing.courseName = '';
+  }
   editing.authors = readAuthorsFromForm();
   editing.year = $('f_year').value.trim();
   editing.status = $('f_status').value;
@@ -297,7 +347,14 @@ function readFormIntoEditing() {
   editing.personalAbstract = $('f_abstract').value;
   editing.notes = $('f_notes').value;
   if (editing.type === 'lecture') {
-    editing.course = $('f_course_l').value.trim();
+    const typedCourse = $('f_course_l').value.trim();
+    if (typedCourse && !editing.courseId) editing.course = typedCourse;
+    else if (typedCourse && editing.courseId) {
+      // keep courseId as source of truth; mirror label into lecture field if empty display needed
+      $('f_course_l').value = editing.course || typedCourse;
+    } else if (!editing.courseId) {
+      editing.course = typedCourse;
+    }
     editing.lectureDate = $('f_lectureDate').value;
     editing.instructor = $('f_instructor').value.trim();
     editing.institution = $('f_institution_l').value.trim();
@@ -305,7 +362,9 @@ function readFormIntoEditing() {
       editing.authors = [{ literal: editing.instructor }];
     }
   } else if (editing.type === 'ownWork') {
-    editing.course = $('f_course_o').value.trim();
+    const typedCourse = $('f_course_o').value.trim();
+    if (typedCourse && !editing.courseId) editing.course = typedCourse;
+    else if (!editing.courseId) editing.course = typedCourse;
     editing.workDate = $('f_workDate').value;
     editing.workType = $('f_workType').value.trim();
     editing.institution = $('f_institution_o').value.trim();
@@ -326,7 +385,7 @@ async function saveForm(ev) {
     toast('請填標題');
     return;
   }
-  const saved = await saveEntry(editing);
+  const saved = await saveEntry(normalizeEntryCourseFields(editing));
   toast('已儲存');
   closeEdit();
   await refresh();
@@ -380,6 +439,69 @@ function closeViewer() {
   }
 }
 
+
+function setMainView(view) {
+  mainView = view;
+  $('tabRecords').classList.toggle('active', view === 'records');
+  $('tabCourses').classList.toggle('active', view === 'courses');
+  $('recordsView').classList.toggle('hidden', view !== 'records');
+  $('coursesView').classList.toggle('hidden', view !== 'courses');
+  if (view === 'courses') renderCoursesView();
+}
+
+function renderCoursesView() {
+  if (mainView !== 'courses') return;
+  if (!activeCourseId) {
+    $('courseListPanel').classList.remove('hidden');
+    $('courseDetailPanel').classList.add('hidden');
+    $('courseDetailBar').classList.add('hidden');
+    const courses = listCourses(entries);
+    const root = $('courseList');
+    if (!courses.length) {
+      root.innerHTML = '<div class="empty"><p><strong>仲未有可分類科目</strong></p><p>匯入 LDM 備份或新增紀錄時揀好科目。</p></div>';
+      return;
+    }
+    root.innerHTML = courses.map((c) => {
+      return '<button type="button" class="course-card" data-course-id="' + escapeAttr(c.id) + '">' +
+        '<p class="course-name">' + escapeHtml((c.code ? c.code + ' · ' : '') + c.name) + '</p>' +
+        '<div class="course-meta">' + escapeHtml(c.year || '') + (c.year ? ' · ' : '') + c.count +
+        ' 筆 · 筆記 ' + c.types.lecture + ' · 閱讀 ' + c.types.reading + ' · 作業 ' + c.types.ownWork + '</div></button>';
+    }).join('');
+    return;
+  }
+
+  $('courseListPanel').classList.add('hidden');
+  $('courseDetailPanel').classList.remove('hidden');
+  $('courseDetailBar').classList.remove('hidden');
+  const summary = summarizeCourse(entries, activeCourseId);
+  $('courseDetailTitle').textContent = summary.label;
+  $('courseSummary').innerHTML = '<h3>' + escapeHtml(summary.label) + '</h3>' +
+    '<p class="evidence">' + escapeHtml(summary.evidenceNote || '') + '</p>' +
+    summary.paragraphs.map((p) => '<p>' + escapeHtml(p) + '</p>').join('');
+  const list = sortEntries(filterEntries(entries, Object.assign({}, filters, { courseId: activeCourseId })), sortBy);
+  $('courseResultCount').textContent = '呢科顯示 ' + list.length + ' 筆';
+  const root = $('courseEntryList');
+  if (!list.length) {
+    root.innerHTML = '<div class="empty"><p>呢科暫時冇符合篩選嘅紀錄。</p></div>';
+    return;
+  }
+  root.innerHTML = list.map((e) => {
+    const authors = (e.authors || []).map((a) => a.literal || [a.family, a.given].filter(Boolean).join(' ') || a).filter(Boolean).join(', ');
+    const tags = (e.tags || []).slice(0, 4).map((t) => '<span class="badge">' + escapeHtml(t) + '</span>').join(' ');
+    return '<article class="entry-card" data-id="' + e.id + '" tabindex="0">' +
+      '<div class="entry-top"><div>' +
+      '<h3 class="entry-title">' + escapeHtml(e.title || '（無標題）') + '</h3>' +
+      '<div class="entry-meta">' + escapeHtml(authors || '（無作者）') + (e.year ? ' · ' + escapeHtml(String(e.year)) : '') + '</div></div>' +
+      '<div style="display:flex;flex-direction:column;gap:4px;align-items:flex-end">' +
+      '<span class="badge type">' + escapeHtml(TYPE_LABEL[e.type] || e.type) + '</span>' +
+      '<span class="badge status-' + escapeAttr(e.status || '未讀') + '">' + escapeHtml(e.status || '未讀') + '</span>' +
+      '</div></div>' +
+      '<div style="margin-top:8px;display:flex;flex-wrap:wrap;gap:4px">' + tags + '</div>' +
+      ((e.theories || []).length ? '<div class="entry-meta" style="margin-top:6px">Theory：' + escapeHtml((e.theories || []).join(' · ')) + '</div>' : '') +
+      '</article>';
+  }).join('');
+}
+
 function helpHtml() {
   return `
     <p>「論文小記」係本地優先小工具：紀錄、筆記、Theory、標籤、APA 7th 引用同附件預覽，全部留喺你部裝置。</p>
@@ -387,8 +509,12 @@ function helpHtml() {
     <p>用瀏覽器打開呢個網址（iPhone 同電腦都可以）：<a href="https://amayuki0902-stack.github.io/yuki-literature-app/">https://amayuki0902-stack.github.io/yuki-literature-app/</a></p>
     <p>iPhone 可用 Safari 打開後，分享 →「加入主畫面」。公開網站只係空白 App 殼；你嘅筆記、PDF 同備份只存在呢部裝置嘅瀏覽器，唔會上載到 GitHub。</p>
     <p>清 Safari 網站資料之前，請先「匯出備份」。iPhone 同電腦之間用匯出／匯入（AirDrop 或 iCloud）同步。</p>
+    <h3>分科目</h3>
+    <p>撳「分科目」可以睇晒科目清單；再撳一個科目，就會顯示科目摘要（只根據標題、標籤、Theory 等已有資料）同該科全部材料。</p>
+    <h3>Theory 語言</h3>
+    <p>如果個 Theory 係用英文學嘅，請保持英文用詞（例如 discourse analysis、speech act、Systemic Functional Linguistics）。App 唔會自動翻譯 Theory。中文課學嘅概念可以繼續用中文。</p>
     <h3>新增／編輯</h3>
-    <p>撳「＋ 新增」，揀類型（論文／書、課堂筆記、自己嘅作業），填標題、作者、年份、摘要、Theory、標籤、狀態同筆記。儲存後可隨時再撳卡片編輯。</p>
+    <p>撳「＋ 新增」，揀類型同科目，填標題、作者、年份、摘要、Theory、標籤、狀態同筆記。儲存後可隨時再撳卡片編輯。</p>
     <h3>附件會唔會爆 server？</h3>
     <p><strong>唔會。</strong>呢個 App 冇把 PDF 或筆記上載到任何伺服器或 GitHub。電腦 Chrome／Edge 可用「連結本機檔案」（File System Access），檔案留喺硬碟；iPhone Safari 同其他瀏覽器會將你揀嘅檔<strong>複製一份到呢部裝置嘅 IndexedDB</strong>，只方便喺 App 內睇，仍然唔經伺服器。</p>
     <h3>APA 7th</h3>
@@ -557,17 +683,49 @@ function wire() {
   $('searchInput').addEventListener('input', (e) => {
     filters.query = e.target.value;
     renderList();
+    renderCoursesView();
   });
-  $('filterType').onchange = (e) => { filters.type = e.target.value; renderList(); };
-  $('filterStatus').onchange = (e) => { filters.status = e.target.value; renderList(); };
-  $('sortBy').onchange = (e) => { sortBy = e.target.value; renderList(); };
+  $('filterType').onchange = (e) => { filters.type = e.target.value; renderList(); renderCoursesView(); };
+  $('filterStatus').onchange = (e) => { filters.status = e.target.value; renderList(); renderCoursesView(); };
+  if ($('filterCourse')) {
+    $('filterCourse').onchange = (e) => {
+      filters.courseId = e.target.value;
+      renderList();
+      if (e.target.value) {
+        activeCourseId = e.target.value;
+        setMainView('courses');
+        renderCoursesView();
+      }
+    };
+  }
+  $('sortBy').onchange = (e) => { sortBy = e.target.value; renderList(); renderCoursesView(); };
   $('btnClearFilters').onclick = () => {
-    filters = { query: '', type: '', status: '', tag: '', theory: '' };
+    filters = { query: '', type: '', status: '', tag: '', theory: '', courseId: '' };
     $('searchInput').value = '';
     $('filterType').value = '';
     $('filterStatus').value = '';
+    if ($('filterCourse')) $('filterCourse').value = '';
+    activeCourseId = '';
     renderFacets();
     renderList();
+    renderCoursesView();
+  };
+  $('tabRecords').onclick = () => setMainView('records');
+  $('tabCourses').onclick = () => { activeCourseId = ''; setMainView('courses'); };
+  $('btnBackCourses').onclick = () => { activeCourseId = ''; renderCoursesView(); };
+  $('courseList').onclick = (ev) => {
+    const btn = ev.target.closest('[data-course-id]');
+    if (!btn) return;
+    activeCourseId = btn.dataset.courseId;
+    filters.courseId = activeCourseId;
+    if ($('filterCourse')) $('filterCourse').value = activeCourseId;
+    renderCoursesView();
+  };
+  $('courseEntryList').onclick = (ev) => {
+    const card = ev.target.closest('.entry-card');
+    if (!card) return;
+    const entry = entries.find((e) => e.id === card.dataset.id);
+    if (entry) openEdit(entry);
   };
   $('tagFacets').onclick = (ev) => {
     const chip = ev.target.closest('[data-tag]');
@@ -575,6 +733,7 @@ function wire() {
     filters.tag = filters.tag === chip.dataset.tag ? '' : chip.dataset.tag;
     renderFacets();
     renderList();
+    renderCoursesView();
   };
   $('theoryFacets').onclick = (ev) => {
     const chip = ev.target.closest('[data-theory]');
@@ -582,6 +741,7 @@ function wire() {
     filters.theory = filters.theory === chip.dataset.theory ? '' : chip.dataset.theory;
     renderFacets();
     renderList();
+    renderCoursesView();
   };
 
   $('selectMode').onchange = (e) => {

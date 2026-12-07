@@ -2,6 +2,8 @@
  * Search & filter for 論文小記 entries
  */
 
+import { resolveCourseId } from './courses.js';
+
 function norm(s) {
   return (s ?? '').toString().toLowerCase().normalize('NFKC');
 }
@@ -30,6 +32,9 @@ export function entryMatchesQuery(entry, query) {
     entry.doi,
     entry.url,
     entry.course,
+    entry.courseId,
+    entry.courseCode,
+    entry.courseName,
     entry.workType,
     entry.siteName,
     entry.institution,
@@ -38,7 +43,6 @@ export function entryMatchesQuery(entry, query) {
   ]
     .map(norm)
     .join('\n');
-  // Support multi-word AND
   return q.split(/\s+/).filter(Boolean).every((token) => hay.includes(token));
 }
 
@@ -49,6 +53,7 @@ export function filterEntries(entries, filters = {}) {
     status = '',
     tag = '',
     theory = '',
+    courseId = '',
   } = filters;
 
   return entries.filter((e) => {
@@ -56,6 +61,7 @@ export function filterEntries(entries, filters = {}) {
     if (status && e.status !== status) return false;
     if (tag && !(e.tags || []).includes(tag)) return false;
     if (theory && !(e.theories || []).includes(theory)) return false;
+    if (courseId && resolveCourseId(e) !== courseId) return false;
     if (!entryMatchesQuery(e, query)) return false;
     return true;
   });
@@ -73,6 +79,8 @@ export function sortEntries(entries, sort = 'updated') {
     const order = { 準備引用: 0, 閱讀中: 1, 已讀: 2, 未讀: 3 };
     return list.sort((a, b) => (order[a.status] ?? 9) - (order[b.status] ?? 9));
   }
-  // updatedAt desc
+  if (sort === 'course') {
+    return list.sort((a, b) => resolveCourseId(a).localeCompare(resolveCourseId(b), 'en'));
+  }
   return list.sort((a, b) => String(b.updatedAt || '').localeCompare(String(a.updatedAt || '')));
 }

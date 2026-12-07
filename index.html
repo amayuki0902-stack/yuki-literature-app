@@ -70,6 +70,13 @@
           <option value="title">標題</option>
           <option value="year">年份</option>
           <option value="status">狀態</option>
+          <option value="course">科目</option>
+        </select>
+      </div>
+      <div class="field">
+        <label for="filterCourse">科目／課程</label>
+        <select id="filterCourse">
+          <option value="">全部科目</option>
         </select>
       </div>
       <div class="field">
@@ -89,18 +96,43 @@
     </aside>
 
     <section class="panel">
-      <div class="toolbar">
-        <div id="resultCount" style="color:var(--muted);font-size:0.9rem"></div>
-        <label class="check-inline" style="margin-left:auto">
-          <input type="checkbox" id="selectMode" />
-          <span>多選引用</span>
-        </label>
-        <button type="button" class="btn btn-sm hidden" id="btnCopySelectedApa">複製已選 APA</button>
+      <div class="view-tabs" role="tablist" aria-label="檢視">
+        <button type="button" class="btn btn-sm active" id="tabRecords" data-view="records">全部紀錄</button>
+        <button type="button" class="btn btn-sm" id="tabCourses" data-view="courses">分科目</button>
       </div>
-      <div class="entry-list" id="entryList"></div>
-      <div class="empty hidden" id="emptyState">
-        <p><strong>仲未有紀錄</strong></p>
-        <p>撳右上角「＋ 新增」加入論文、課堂筆記或自己嘅作業。</p>
+
+      <div id="coursesView" class="hidden">
+        <div class="course-bar hidden" id="courseDetailBar">
+          <button type="button" class="btn btn-sm" id="btnBackCourses">← 全部科目</button>
+          <strong id="courseDetailTitle"></strong>
+        </div>
+        <div id="courseListPanel">
+          <p style="color:var(--muted);font-size:0.9rem;margin-top:0">撳一個科目，就會睇到呢科摘要同全部相關材料。</p>
+          <div class="course-list" id="courseList"></div>
+        </div>
+        <div id="courseDetailPanel" class="hidden">
+          <div class="course-summary" id="courseSummary"></div>
+          <div class="toolbar">
+            <div id="courseResultCount" style="color:var(--muted);font-size:0.9rem"></div>
+          </div>
+          <div class="entry-list" id="courseEntryList"></div>
+        </div>
+      </div>
+
+      <div id="recordsView">
+        <div class="toolbar">
+          <div id="resultCount" style="color:var(--muted);font-size:0.9rem"></div>
+          <label class="check-inline" style="margin-left:auto">
+            <input type="checkbox" id="selectMode" />
+            <span>多選引用</span>
+          </label>
+          <button type="button" class="btn btn-sm hidden" id="btnCopySelectedApa">複製已選 APA</button>
+        </div>
+        <div class="entry-list" id="entryList"></div>
+        <div class="empty hidden" id="emptyState">
+          <p><strong>仲未有紀錄</strong></p>
+          <p>撳右上角「＋ 新增」加入論文、課堂筆記或自己嘅作業。</p>
+        </div>
       </div>
     </section>
   </main>
@@ -131,6 +163,13 @@
             <option value="thesis">學位論文</option>
             <option value="webpage">網頁</option>
           </select>
+        </div>
+        <div class="field">
+          <label for="f_courseSelect">科目／課程</label>
+          <select id="f_courseSelect">
+            <option value="">（未分類）</option>
+          </select>
+          <small style="color:var(--muted)">匯入嘅 LDM 紀錄會自動對應科目；亦可手動改。</small>
         </div>
         <div class="field">
           <label for="f_title">標題 *</label>
@@ -204,7 +243,7 @@
         <div class="field">
           <label>關鍵 Theory／概念</label>
           <div class="tag-input-row">
-            <input id="f_theoryInput" placeholder="輸入後撳加入，例如 同音字" />
+            <input id="f_theoryInput" placeholder="英文學嘅 Theory 請保持英文，例如 discourse analysis" />
             <button type="button" class="btn btn-sm" id="btnAddTheory">加入</button>
           </div>
           <div class="chip-row" id="f_theories" style="margin-top:8px"></div>
