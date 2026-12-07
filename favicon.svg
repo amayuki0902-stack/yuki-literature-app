@@ -1,1 +1,10 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><rect width="64" height="64" rx="14" fill="#5a7a6a"/><text x="32" y="42" text-anchor="middle" font-size="28" fill="#fff" font-family="sans-serif">記</text></svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <rect width="64" height="64" fill="#F8F1E9"/>
+  <!-- paper -->
+  <path d="M34 14h12v30H34z" fill="#F2E8D5"/>
+  <path d="M38 14l8 8h-8z" fill="#E8DCC8"/>
+  <!-- bookmark -->
+  <path d="M22 12h16c1.1 0 2 .9 2 2v34l-10-7-10 7V14c0-1.1.9-2 2-2z" fill="#77B5D9"/>
+  <!-- heart -->
+  <path d="M32 8c-1.6-2.2-5.2-1.8-6.2.7-.7 1.7.2 3.5 2.2 4.6L32 15l4-1.7c2-1.1 2.9-2.9 2.2-4.6C37.2 6.2 33.6 5.8 32 8z" fill="#77B5D9"/>
+</svg>

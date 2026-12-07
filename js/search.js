@@ -1,5 +1,5 @@
 /**
- * Search & filter for 論文小記 entries
+ * Search & filter for 論文ノート♡ entries
  */
 
 import { resolveCourseId } from './courses.js';

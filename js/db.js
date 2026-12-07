@@ -1,5 +1,5 @@
 /**
- * IndexedDB layer for 論文小記
+ * IndexedDB layer for 論文ノート♡
  * Stores: entries metadata, attachment blobs, optional FS handles, settings
  */
 
@@ -201,7 +201,7 @@ export async function collectFacets() {
 export async function exportBackup({ includeBlobs = false } = {}) {
   const entries = await getAllEntries();
   const backup = {
-    app: '論文小記',
+    app: '論文ノート♡',
     version: 1,
     exportedAt: new Date().toISOString(),
     includeBlobs,

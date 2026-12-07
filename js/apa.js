@@ -1,5 +1,5 @@
 /**
- * APA 7th edition reference formatting for 論文小記
+ * APA 7th edition reference formatting for 論文ノート♡
  * Handles journal articles, books, chapters, webpages, lecture notes, student work.
  */
 

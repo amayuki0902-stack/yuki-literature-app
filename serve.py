@@ -89,7 +89,7 @@ def pick_port(host: str, preferred: int) -> int:
 
 
 def main():
-    parser = argparse.ArgumentParser(description="論文小記本機伺服器（可選）")
+    parser = argparse.ArgumentParser(description="論文ノート♡本機伺服器（可選）")
     parser.add_argument("--port", type=int, default=8765)
     parser.add_argument("--host", default="127.0.0.1", help="用 0.0.0.0 可畀同一 Wi‑Fi 嘅 iPhone 連入")
     args = parser.parse_args()
@@ -101,7 +101,7 @@ def main():
     socketserver.ThreadingTCPServer.allow_reuse_address = True
     with socketserver.ThreadingTCPServer((host, port), Handler) as httpd:
         url = f"http://127.0.0.1:{port}{MOUNT}/"
-        print("論文小記（可選本機伺服器）")
+        print("論文ノート♡（可選本機伺服器）")
         print(f"目錄: {ROOT}")
         print(f"打開: {url}")
         print("日常請用 GitHub Pages 網址，唔使執行呢個程式。")

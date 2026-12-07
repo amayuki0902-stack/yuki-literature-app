@@ -504,7 +504,7 @@ function renderCoursesView() {
 
 function helpHtml() {
   return `
-    <p>「論文小記」係本地優先小工具：紀錄、筆記、Theory、標籤、APA 7th 引用同附件預覽，全部留喺你部裝置。</p>
+    <p>「論文ノート♡」係本地優先小工具：紀錄、筆記、Theory、標籤、APA 7th 引用同附件預覽，全部留喺你部裝置。</p>
     <h3>點樣開啟</h3>
     <p>用瀏覽器打開呢個網址（iPhone 同電腦都可以）：<a href="https://amayuki0902-stack.github.io/yuki-literature-app/">https://amayuki0902-stack.github.io/yuki-literature-app/</a></p>
     <p>iPhone 可用 Safari 打開後，分享 →「加入主畫面」。公開網站只係空白 App 殼；你嘅筆記、PDF 同備份只存在呢部裝置嘅瀏覽器，唔會上載到 GitHub。</p>
@@ -775,7 +775,7 @@ function wire() {
     const a = document.createElement('a');
     const stamp = new Date().toISOString().slice(0, 10);
     a.href = URL.createObjectURL(blob);
-    a.download = `論文小記-備份-${stamp}.json`;
+    a.download = `論文ノート♡-備份-${stamp}.json`;
     a.click();
     URL.revokeObjectURL(a.href);
     $('exportModal').classList.add('hidden');
