@@ -1,0 +1,335 @@
+<!DOCTYPE html>
+<html lang="zh-Hant-HK">
+<head>
+  <meta charset="UTF-8" />
+  <base href="/yuki-literature-app/" />
+  <script>
+    // GitHub Pages 子路徑：冇結尾 / 時相對 CSS/JS 會 404
+    if (location.protocol !== 'file:' && !location.pathname.endsWith('/')) {
+      location.replace(location.pathname + '/' + location.search + location.hash);
+    }
+  </script>
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <meta name="apple-mobile-web-app-title" content="論文小記" />
+  <meta name="theme-color" content="#5a7a6a" />
+  <link rel="manifest" href="./manifest.webmanifest" />
+  <link rel="icon" href="./favicon.svg" type="image/svg+xml" />
+  <link rel="apple-touch-icon" href="./icons/icon-180.png" />
+  <title>論文小記</title>
+  <link rel="stylesheet" href="./css/styles.css" />
+</head>
+<body>
+  <header class="app-header">
+    <div class="app-header-inner">
+      <div class="brand">
+        <h1>論文小記</h1>
+        <span>畢業論文閱讀・Theory・課堂筆記</span>
+      </div>
+      <div class="header-actions">
+        <button type="button" class="btn btn-ghost btn-sm" id="btnHelp">說明</button>
+        <button type="button" class="btn btn-ghost btn-sm" id="btnExport">匯出備份</button>
+        <button type="button" class="btn btn-ghost btn-sm" id="btnImport">匯入備份</button>
+        <button type="button" class="btn btn-primary" id="btnAdd">＋ 新增</button>
+      </div>
+    </div>
+  </header>
+
+  <main class="layout">
+    <aside class="panel" id="filtersPanel">
+      <h2>搜尋同篩選</h2>
+      <div class="field">
+        <label for="searchInput">關鍵字</label>
+        <input id="searchInput" class="search-box" type="search" placeholder="標題、作者、筆記、標籤、Theory…" autocomplete="off" />
+      </div>
+      <div class="field">
+        <label for="filterType">類型</label>
+        <select id="filterType">
+          <option value="">全部</option>
+          <option value="reading">論文／書</option>
+          <option value="lecture">課堂筆記</option>
+          <option value="ownWork">自己嘅論文／作業</option>
+        </select>
+      </div>
+      <div class="field">
+        <label for="filterStatus">狀態</label>
+        <select id="filterStatus">
+          <option value="">全部</option>
+          <option value="未讀">未讀</option>
+          <option value="閱讀中">閱讀中</option>
+          <option value="已讀">已讀</option>
+          <option value="準備引用">準備引用</option>
+        </select>
+      </div>
+      <div class="field">
+        <label for="sortBy">排序</label>
+        <select id="sortBy">
+          <option value="updated">最近更新</option>
+          <option value="title">標題</option>
+          <option value="year">年份</option>
+          <option value="status">狀態</option>
+        </select>
+      </div>
+      <div class="field">
+        <label>標籤</label>
+        <div class="chip-row" id="tagFacets"></div>
+      </div>
+      <div class="field">
+        <label>Theory／概念</label>
+        <div class="chip-row" id="theoryFacets"></div>
+      </div>
+      <div class="field">
+        <button type="button" class="btn btn-sm" id="btnClearFilters">清除篩選</button>
+      </div>
+      <div class="notice" style="margin-top:12px">
+        資料同附件副本只存在呢部裝置嘅瀏覽器（IndexedDB），唔會上載到任何伺服器。可用「匯出備份」AirDrop／iCloud 搬去另一部裝置。
+      </div>
+    </aside>
+
+    <section class="panel">
+      <div class="toolbar">
+        <div id="resultCount" style="color:var(--muted);font-size:0.9rem"></div>
+        <label class="check-inline" style="margin-left:auto">
+          <input type="checkbox" id="selectMode" />
+          <span>多選引用</span>
+        </label>
+        <button type="button" class="btn btn-sm hidden" id="btnCopySelectedApa">複製已選 APA</button>
+      </div>
+      <div class="entry-list" id="entryList"></div>
+      <div class="empty hidden" id="emptyState">
+        <p><strong>仲未有紀錄</strong></p>
+        <p>撳右上角「＋ 新增」加入論文、課堂筆記或自己嘅作業。</p>
+      </div>
+    </section>
+  </main>
+
+  <!-- Add / Edit modal -->
+  <div class="modal-backdrop hidden" id="editModal" role="dialog" aria-modal="true" aria-labelledby="editTitle">
+    <div class="modal">
+      <div class="modal-header">
+        <h2 id="editTitle">新增紀錄</h2>
+        <button type="button" class="btn btn-sm btn-ghost" id="btnCloseEdit">關閉</button>
+      </div>
+      <form id="editForm">
+        <input type="hidden" id="f_id" />
+        <div class="field">
+          <label for="f_type">類型</label>
+          <select id="f_type" required>
+            <option value="reading">論文／書</option>
+            <option value="lecture">課堂筆記</option>
+            <option value="ownWork">自己嘅論文／作業</option>
+          </select>
+        </div>
+        <div class="field" id="wrap_subtype">
+          <label for="f_subtype">文獻子類</label>
+          <select id="f_subtype">
+            <option value="journalArticle">期刊論文</option>
+            <option value="book">書</option>
+            <option value="bookChapter">書中章節</option>
+            <option value="thesis">學位論文</option>
+            <option value="webpage">網頁</option>
+          </select>
+        </div>
+        <div class="field">
+          <label for="f_title">標題 *</label>
+          <input id="f_title" required placeholder="論文／筆記／作業標題" />
+        </div>
+        <div class="field">
+          <label>作者（可多位）</label>
+          <div class="author-lines" id="authorLines"></div>
+          <button type="button" class="btn btn-sm" id="btnAddAuthor" style="margin-top:6px">＋ 作者</button>
+          <small style="color:var(--muted)">西文可填 Family / Given；中文可只填姓氏欄放全名，或姓／名分開。</small>
+        </div>
+        <div class="field-row">
+          <div class="field">
+            <label for="f_year">年份</label>
+            <input id="f_year" inputmode="numeric" placeholder="2024" />
+          </div>
+          <div class="field">
+            <label for="f_status">狀態</label>
+            <select id="f_status">
+              <option value="未讀">未讀</option>
+              <option value="閱讀中">閱讀中</option>
+              <option value="已讀">已讀</option>
+              <option value="準備引用">準備引用</option>
+            </select>
+          </div>
+        </div>
+
+        <div id="fields_reading">
+          <div class="field" id="wrap_journal">
+            <label for="f_journal">期刊名</label>
+            <input id="f_journal" />
+          </div>
+          <div class="field-row" id="wrap_vol">
+            <div class="field"><label for="f_volume">卷</label><input id="f_volume" /></div>
+            <div class="field"><label for="f_issue">期</label><input id="f_issue" /></div>
+          </div>
+          <div class="field" id="wrap_pages"><label for="f_pages">頁碼</label><input id="f_pages" placeholder="12–28" /></div>
+          <div class="field" id="wrap_bookTitle"><label for="f_bookTitle">書名（章節用）</label><input id="f_bookTitle" /></div>
+          <div class="field" id="wrap_editors"><label for="f_editors">編者（章節用，多位用分號分隔）</label><input id="f_editors" placeholder="Ho, P.；Lam, K." /></div>
+          <div class="field" id="wrap_publisher"><label for="f_publisher">出版社／機構</label><input id="f_publisher" /></div>
+          <div class="field" id="wrap_siteName"><label for="f_siteName">網站名稱</label><input id="f_siteName" /></div>
+          <div class="field" id="wrap_thesisType"><label for="f_thesisType">學位論文類型</label><input id="f_thesisType" placeholder="Doctoral dissertation / Master's thesis" /></div>
+          <div class="field-row">
+            <div class="field"><label for="f_doi">DOI</label><input id="f_doi" placeholder="10.xxxx/…" /></div>
+            <div class="field"><label for="f_url">連結</label><input id="f_url" type="url" placeholder="https://" /></div>
+          </div>
+        </div>
+
+        <div id="fields_lecture" class="hidden">
+          <div class="field"><label for="f_course_l">科目</label><input id="f_course_l" placeholder="例如 LCS4790" /></div>
+          <div class="field-row">
+            <div class="field"><label for="f_lectureDate">課堂日期</label><input id="f_lectureDate" type="date" /></div>
+            <div class="field"><label for="f_instructor">講師</label><input id="f_instructor" /></div>
+          </div>
+          <div class="field"><label for="f_institution_l">院校</label><input id="f_institution_l" placeholder="PolyU CPCE" /></div>
+        </div>
+
+        <div id="fields_own" class="hidden">
+          <div class="field"><label for="f_course_o">科目</label><input id="f_course_o" /></div>
+          <div class="field-row">
+            <div class="field"><label for="f_workDate">日期</label><input id="f_workDate" type="date" /></div>
+            <div class="field"><label for="f_workType">類型</label><input id="f_workType" placeholder="Essay / Report / Presentation" /></div>
+          </div>
+          <div class="field"><label for="f_institution_o">院校</label><input id="f_institution_o" /></div>
+        </div>
+
+        <div class="field">
+          <label for="f_abstract">自己的摘要</label>
+          <textarea id="f_abstract" placeholder="用自己嘅話寫重點…"></textarea>
+        </div>
+        <div class="field">
+          <label>關鍵 Theory／概念</label>
+          <div class="tag-input-row">
+            <input id="f_theoryInput" placeholder="輸入後撳加入，例如 同音字" />
+            <button type="button" class="btn btn-sm" id="btnAddTheory">加入</button>
+          </div>
+          <div class="chip-row" id="f_theories" style="margin-top:8px"></div>
+        </div>
+        <div class="field">
+          <label>標籤</label>
+          <div class="tag-input-row">
+            <input id="f_tagInput" placeholder="例如 社會語言學、必引用、中文" list="tagSuggestions" />
+            <button type="button" class="btn btn-sm" id="btnAddTag">加入</button>
+          </div>
+          <datalist id="tagSuggestions">
+            <option value="同音字"></option>
+            <option value="社會語言學"></option>
+            <option value="方法論"></option>
+            <option value="中文"></option>
+            <option value="英文"></option>
+            <option value="必引用"></option>
+          </datalist>
+          <div class="chip-row" id="f_tags" style="margin-top:8px"></div>
+        </div>
+        <div class="field">
+          <label for="f_notes">個人筆記</label>
+          <textarea id="f_notes" placeholder="引用提示、反駁、同其他文嘅關係…"></textarea>
+        </div>
+
+        <div class="field">
+          <label>附件</label>
+          <div class="notice">
+            檔案<strong>唔會</strong>上載到伺服器。電腦 Chrome／Edge 可「連結本機檔案」；iPhone Safari 會存<strong>裝置內副本</strong>方便喺 App 內睇 PDF。
+          </div>
+          <div style="display:flex;flex-wrap:wrap;gap:8px;margin-bottom:8px">
+            <button type="button" class="btn btn-sm" id="btnPickFs">連結本機檔案</button>
+            <button type="button" class="btn btn-sm" id="btnPickCopy">加入裝置內副本</button>
+            <button type="button" class="btn btn-sm" id="btnAddUrlAtt">加外部連結</button>
+            <input type="file" id="filePicker" class="hidden" accept=".pdf,.txt,.md,.png,.jpg,.jpeg,.webp,.gif,.docx,application/pdf" />
+          </div>
+          <div class="att-list" id="f_attachments"></div>
+        </div>
+
+        <div class="field">
+          <label>APA 7th 預覽</label>
+          <div class="apa-box" id="apaPreview"></div>
+          <button type="button" class="btn btn-sm" id="btnCopyApa" style="margin-top:8px">複製 APA 引用</button>
+        </div>
+
+        <div class="modal-actions">
+          <button type="button" class="btn btn-danger" id="btnDeleteEntry">刪除</button>
+          <div style="flex:1"></div>
+          <button type="button" class="btn" id="btnCancelEdit">取消</button>
+          <button type="submit" class="btn btn-primary">儲存</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Help modal -->
+  <div class="modal-backdrop hidden" id="helpModal" role="dialog" aria-modal="true">
+    <div class="modal">
+      <div class="modal-header">
+        <h2>使用說明</h2>
+        <button type="button" class="btn btn-sm btn-ghost" id="btnCloseHelp">關閉</button>
+      </div>
+      <div class="help-content" id="helpContent"></div>
+    </div>
+  </div>
+
+  <!-- Export options -->
+  <div class="modal-backdrop hidden" id="exportModal" role="dialog" aria-modal="true">
+    <div class="modal" style="max-width:480px">
+      <div class="modal-header">
+        <h2>匯出備份</h2>
+        <button type="button" class="btn btn-sm btn-ghost" id="btnCloseExport">關閉</button>
+      </div>
+      <p>會下載一個 JSON 檔。你可以 AirDrop、隔空投送、存去 Files／iCloud，之後喺另一部裝置「匯入備份」。</p>
+      <label class="check-inline">
+        <input type="checkbox" id="exportIncludeBlobs" />
+        <span>連裝置內附件副本一齊匯出（檔會較大）</span>
+      </label>
+      <p style="color:var(--muted);font-size:0.88rem">本機檔案連結（File System Access）無法搬去另一部裝置，匯入後要重新揀檔。預設只匯出文字資料。</p>
+      <div class="modal-actions">
+        <button type="button" class="btn btn-primary" id="btnDoExport">下載備份</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Import confirm -->
+  <div class="modal-backdrop hidden" id="importModal" role="dialog" aria-modal="true">
+    <div class="modal" style="max-width:480px">
+      <div class="modal-header">
+        <h2>匯入備份</h2>
+        <button type="button" class="btn btn-sm btn-ghost" id="btnCloseImport">關閉</button>
+      </div>
+      <p id="importSummary"></p>
+      <div class="field">
+        <label for="importMode">匯入方式</label>
+        <select id="importMode">
+          <option value="merge">合併（相同 id 會被覆蓋，其他保留）</option>
+          <option value="replace">取代全部（會刪走而家呢部裝置上嘅全部紀錄）</option>
+        </select>
+      </div>
+      <div class="notice" style="background:#f8eaea;border-color:#efd0d0;color:var(--danger)">
+        選「取代全部」前請先匯出備份。呢個動作唔可以復原。
+      </div>
+      <div class="modal-actions">
+        <button type="button" class="btn" id="btnCancelImport">取消</button>
+        <button type="button" class="btn btn-primary" id="btnConfirmImport">確認匯入</button>
+      </div>
+    </div>
+  </div>
+  <input type="file" id="importFile" class="hidden" accept="application/json,.json" />
+
+  <!-- PDF / file viewer -->
+  <div class="viewer-backdrop hidden" id="viewer">
+    <div class="viewer-bar">
+      <div class="title" id="viewerTitle">附件</div>
+      <button type="button" class="btn btn-sm" id="btnOpenExternal">用系統開啟</button>
+      <button type="button" class="btn btn-sm btn-primary" id="btnCloseViewer">關閉</button>
+    </div>
+    <iframe class="viewer-frame hidden" id="viewerFrame" title="附件預覽"></iframe>
+    <div class="viewer-img hidden" id="viewerImg"><img alt="附件圖片" /></div>
+    <div class="viewer-note" id="viewerNote"></div>
+  </div>
+
+  <div class="toast hidden" id="toast"></div>
+
+  <script type="module" src="./js/app.js"></script>
+</body>
+</html>

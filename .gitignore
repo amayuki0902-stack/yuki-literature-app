@@ -1,0 +1,17 @@
+# 本機／建置產出
+.DS_Store
+Thumbs.db
+*.log
+node_modules/
+
+# 切勿提交使用者資料或附件
+attachments/
+data/user/
+*.pdf
+*.PDF
+*.epub
+*.docx
+*.doc
+idb-dump*
+export-*.json
+backup-*.json

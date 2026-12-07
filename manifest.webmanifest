@@ -1,0 +1,25 @@
+{
+  "name": "論文小記",
+  "short_name": "論文小記",
+  "description": "整理論文、課堂筆記、Theory 同 APA 7th 引用。資料留喺呢部裝置。",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#f6f3ee",
+  "theme_color": "#5a7a6a",
+  "lang": "zh-HK",
+  "icons": [
+    {
+      "src": "./icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "./icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    }
+  ]
+}
